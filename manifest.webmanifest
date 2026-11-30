@@ -1,7 +1,7 @@
 {
   "name": "Chi tiêu tháng",
   "short_name": "Chi tiêu",
-  "description": "Tính số tiền mỗi người còn được chi trong tháng sau khi trừ các khoản cố định.",
+  "description": "Ghi chi tiêu hằng ngày, khoản cố định và số tiền mỗi người còn được chi trong tháng.",
   "lang": "vi",
   "start_url": "./",
   "scope": "./",

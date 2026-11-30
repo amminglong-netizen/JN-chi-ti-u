@@ -1,14 +1,20 @@
-# Chi tiêu tháng
+# Chi tiêu tháng (JN)
 
-App web nhỏ trên điện thoại: nhập thu nhập tháng, liệt kê các khoản chi cố định (tiền nhà, điện nước, trả góp…), app tính **mỗi người còn được chi bao nhiêu**, trung bình mỗi ngày.
+App web cho điện thoại để quản lý chi tiêu trong tháng. Cài lên màn hình chính iPhone thì dùng như một app.
 
-- Chia đều cho 1–20 người
-- Khoản cố định tự lặp lại mỗi tháng; có thể đặt số tiền riêng cho từng tháng
-- Đánh dấu khoản đã trả / còn phải trả
-- Xem lại tháng trước, lên kế hoạch tháng sau
-- Hỗ trợ giao diện sáng / tối theo máy
-- Cài được lên màn hình chính, mở được cả khi không có mạng
-- Dữ liệu chỉ lưu trên máy của bạn (localStorage), không gửi đi đâu
+## Chức năng
+
+- **Thu nhập tháng**: tháng mới tự lấy thu nhập của tháng gần nhất trước đó.
+- **Khoản chi cố định** (tiền nhà, điện nước, trả góp…): tự lặp lại mỗi tháng, đánh dấu đã trả, đặt số tiền riêng cho từng tháng.
+- **Ghi chi tiêu hằng ngày**: số tiền, loại (Ăn uống, Đi chợ, Đi lại, Mua sắm, Hóa đơn, Giải trí, Khác), ghi chú, ngày.
+- **Dán tin nhắn ngân hàng / MoMo** để tự điền số tiền, nội dung, ngày.
+- **Hạn mức mỗi ngày** = (thu nhập − cố định − đã chi trước hôm nay) ÷ số ngày còn lại trong tháng. Tự tính lại mỗi ngày.
+- **Mỗi người còn được chi**: chia đều cho 1–20 người.
+- **Biểu đồ chi theo ngày** và tổng theo loại.
+- **Đã ghi trong tháng**: chọn ngày để xem chi tiêu ngày đó (mặc định là hôm nay), hoặc "Cả tháng" để xem mỗi ngày một dòng.
+- **Sửa / xóa khoản đã ghi**: chạm vào dòng có biểu tượng bút. Có nút Hoàn tác.
+- **Sao lưu / Khôi phục** dữ liệu ra file JSON.
+- Giao diện sáng / tối theo máy, mở được cả khi không có mạng.
 
 ## Cấu trúc
 
@@ -19,44 +25,22 @@ sw.js                  Cho app chạy khi không có mạng
 icons/                 Biểu tượng app
 ```
 
-## Đưa lên GitHub và chạy bằng GitHub Pages
+## Chạy bằng GitHub Pages
 
-1. Tạo repository mới trên GitHub (ví dụ `chi-tieu`), để **Public**.
-2. Bấm **Add file → Upload files**, kéo toàn bộ các file và thư mục `icons` vào, rồi **Commit changes**.
-3. Vào **Settings → Pages**. Ở mục *Build and deployment*, chọn *Source: Deploy from a branch*, nhánh `main`, thư mục `/ (root)`, bấm **Save**.
-4. Đợi 1–2 phút, app sẽ có ở địa chỉ:
-   `https://<tên-tài-khoản>.github.io/chi-tieu/`
+1. Vào **Settings → Pages** của repo.
+2. Mục *Build and deployment*: *Source* chọn **Deploy from a branch**, nhánh **main**, thư mục **/ (root)**, bấm **Save**.
+3. Đợi 1–2 phút, app có ở địa chỉ: `https://amminglong-netizen.github.io/JN-chi-ti-u/`
 
-Hoặc dùng dòng lệnh:
+## Cài lên iPhone
 
-```bash
-git init
-git add .
-git commit -m "Chi tiêu tháng"
-git branch -M main
-git remote add origin https://github.com/<tên-tài-khoản>/chi-tieu.git
-git push -u origin main
-```
-
-## Cài lên điện thoại
-
-- **iPhone (Safari):** mở link → nút Chia sẻ → **Thêm vào MH chính**.
-- **Android (Chrome):** mở link → menu ⋮ → **Cài đặt ứng dụng** / **Thêm vào màn hình chính**.
-
-## Chạy thử trên máy tính
-
-Mở `index.html` bằng trình duyệt là dùng được. Muốn thử cả chế độ không mạng thì chạy một máy chủ nhỏ:
-
-```bash
-python3 -m http.server 8000
-```
-
-rồi mở `http://localhost:8000`.
+Mở link trên bằng **Safari** → nút **Chia sẻ** → **Thêm vào MH chính**.
 
 ## Cập nhật app
 
-Sửa `index.html`, rồi tăng phiên bản trong `sw.js` (ví dụ `chitieu-v1` → `chitieu-v2`) để điện thoại nhận bản mới.
+Sửa `index.html`, rồi tăng phiên bản trong `sw.js` (ví dụ `chitieu-v2` → `chitieu-v3`) để điện thoại nhận bản mới. Mở app lại 1–2 lần là thấy bản mới.
 
-## Lưu ý
+## Lưu ý về dữ liệu
 
-Dữ liệu nằm trong trình duyệt của từng máy. Xóa dữ liệu trình duyệt hoặc gỡ app khỏi màn hình chính có thể làm mất dữ liệu.
+Dữ liệu chỉ nằm trong trình duyệt của từng máy (localStorage), không gửi đi đâu. Xóa dữ liệu Safari hoặc gỡ app khỏi màn hình chính có thể làm mất dữ liệu, nên thỉnh thoảng bấm **Sao lưu dữ liệu** ở cuối trang và lưu file vào Tệp / iCloud Drive.
+
+Dữ liệu của bản trên Claude không tự chuyển sang bản này. Muốn chuyển, nhập lại hoặc dùng Sao lưu / Khôi phục giữa các bản GitHub.
