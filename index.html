@@ -258,7 +258,7 @@ li:first-child{border-top:0}
   <h3 id="fxTitle">Thêm khoản</h3>
   <label class="fl" for="fName">Tên khoản</label>
   <input class="txt" id="fName" placeholder="Ví dụ: Tiền nhà" maxlength="60">
-  <label class="fl" for="fAmt">Số tiền mỗi tháng</label>
+  <label class="fl" for="fAmt" id="fAmtLab">Số tiền mỗi tháng</label>
   <label class="money"><input id="fAmt" inputmode="numeric" placeholder="0"><em>đ</em></label>
   <div id="ovrBox">
     <label class="fl" for="fOvr" id="ovrLab">Riêng tháng này (bỏ trống = như mọi tháng)</label>
@@ -327,7 +327,9 @@ function incomeFor(k) {
   const prev = Object.keys(state.months).filter(x => x < k && state.months[x].income != null).sort().pop();
   return prev ? { v: state.months[prev].income, inherited: true, from: prev } : { v: null, inherited: false };
 }
-const amtFor = (it, k) => { const o = state.months[k]?.ovr?.[it.id]; return o != null ? o : it.amount; };
+/* default amount for month k: the latest change made in k or an earlier month (it.amts), else it.amount */
+const baseFor = (it, k) => { let v = it.amount, best = ''; for (const [m, a] of Object.entries(it.amts || {})) if (m <= k && m > best) { best = m; v = a; } return v; };
+const amtFor = (it, k) => { const o = state.months[k]?.ovr?.[it.id]; return o != null ? o : baseFor(it, k); };
 const isPaid = (it, k) => !!state.months[k]?.paid?.[it.id];
 function moneyInput(el, onVal) {
   el.addEventListener('input', () => {
@@ -469,10 +471,10 @@ function render() {
 
   /* fixed */
   $('list').innerHTML = state.items.map(it => {
-    const a = amtFor(it, k), p = isPaid(it, k), o = a !== it.amount;
+    const a = amtFor(it, k), b = baseFor(it, k), p = isPaid(it, k), o = a !== b;
     return `<li class="${p ? 'paid' : ''}">
       <button class="chk ${p ? 'on' : ''}" data-paid="${esc(it.id)}" aria-label="${p ? 'Bỏ đánh dấu đã trả' : 'Đánh dấu đã trả'}: ${esc(it.name)}" aria-pressed="${p}"><i></i></button>
-      <button class="it" data-edit="${esc(it.id)}"><span class="n">${esc(it.name)}${o ? `<small>Mọi tháng ${esc(fmt(it.amount))}</small>` : ''}</span><span class="a">${esc(fmt(a))}</span></button>
+      <button class="it" data-edit="${esc(it.id)}"><span class="n">${esc(it.name)}${o ? `<small>Mặc định ${esc(fmt(b))}</small>` : ''}</span><span class="a">${esc(fmt(a))}</span></button>
     </li>`;
   }).join('');
   $('empty').hidden = state.items.length > 0;
@@ -564,12 +566,13 @@ function openFix(id, preset) {
   editing = id ? state.items.find(x => x.id === id) : null;
   $('fxTitle').textContent = editing ? 'Sửa khoản' : 'Thêm khoản';
   $('fName').value = editing ? editing.name : (preset || '');
-  $('fAmt').value = editing ? grp(editing.amount) : '';
+  $('fAmt').value = editing ? grp(baseFor(editing, view)) : '';
+  $('fAmtLab').textContent = editing ? 'Số tiền mặc định, áp dụng từ ' + label(view).toLowerCase() + ' trở đi' : 'Số tiền mỗi tháng';
   $('ovrBox').hidden = !editing;
-  $('ovrLab').textContent = 'Riêng ' + label(view).toLowerCase() + ' (bỏ trống = như mọi tháng)';
+  $('ovrLab').textContent = 'Chỉ riêng ' + label(view).toLowerCase() + ' (bỏ trống = theo mặc định)';
   const o = editing ? state.months[view]?.ovr?.[editing.id] : null;
   $('fOvr').value = o != null ? grp(o) : '';
-  $('fOvr').placeholder = editing ? grp(editing.amount) : '';
+  $('fOvr').placeholder = editing ? grp(baseFor(editing, view)) : '';
   $('fDel').hidden = !editing; disarm($('fDel'));
   show('fixSheet');
   setTimeout(() => (editing || preset ? $('fAmt') : $('fName')).focus(), 260);
@@ -580,7 +583,8 @@ $('fixSheet').addEventListener('submit', e => {
   if (!name) { $('fName').focus(); return; }
   if (amt == null) { $('fAmt').focus(); return; }
   if (editing) {
-    editing.name = name; editing.amount = amt;
+    editing.name = name;
+    if (amt !== baseFor(editing, view)) (editing.amts || (editing.amts = {}))[view] = amt;
     const ov = num($('fOvr').value), m = mon(view);
     if (ov == null || ov === amt) delete m.ovr[editing.id]; else m.ovr[editing.id] = ov;
   } else state.items.push({ id: uid(), name, amount: amt });
