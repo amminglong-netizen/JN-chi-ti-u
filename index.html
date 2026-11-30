@@ -150,6 +150,8 @@ li:first-child{border-top:0}
 .toast.on{transform:none;visibility:visible}
 .toast #toastT{flex:1;padding:10px 0}
 .toast button{min-height:44px;padding:0 12px;border:0;background:none;color:var(--em);font-weight:800;white-space:nowrap}
+#fDelBox{margin-top:10px}
+#fDelBox .btn{font-size:15px;line-height:1.25;padding:6px 8px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -265,8 +267,11 @@ li:first-child{border-top:0}
     <label class="money"><input id="fOvr" inputmode="numeric"><em>đ</em></label>
   </div>
   <div class="acts">
-    <button type="button" class="btn del" id="fDel">Xóa</button>
     <button type="submit" class="btn pri">Lưu</button>
+  </div>
+  <div class="acts" id="fDelBox">
+    <button type="button" class="btn del" id="fDelOne">Bỏ riêng tháng này</button>
+    <button type="button" class="btn del" id="fDelOn">Xóa từ tháng này trở đi</button>
   </div>
 </form>
 
@@ -331,6 +336,9 @@ function incomeFor(k) {
 const baseFor = (it, k) => { let v = it.amount, best = ''; for (const [m, a] of Object.entries(it.amts || {})) if (m <= k && m > best) { best = m; v = a; } return v; };
 const amtFor = (it, k) => { const o = state.months[k]?.ovr?.[it.id]; return o != null ? o : baseFor(it, k); };
 const isPaid = (it, k) => !!state.months[k]?.paid?.[it.id];
+/* a fixed item counts in month k if it started by k, has not ended, and was not skipped for k */
+const active = (it, k) => (!it.from || it.from <= k) && (!it.to || k <= it.to) && !state.months[k]?.skip?.[it.id];
+const addM = (k, d) => { const [y, m] = k.split('-').map(Number); return mk(new Date(y, m - 1 + d, 1)); };
 function moneyInput(el, onVal) {
   el.addEventListener('input', () => {
     const v = num(el.value); el.value = grp(v);
@@ -357,7 +365,7 @@ function save(which) {
 function calc(k) {
   const inc = incomeFor(k), income = inc.v || 0;
   let fixed = 0, paid = 0;
-  for (const it of state.items) { const a = amtFor(it, k); fixed += a; if (isPaid(it, k)) paid += a; }
+  for (const it of state.items) { if (!active(it, k)) continue; const a = amtFor(it, k); fixed += a; if (isPaid(it, k)) paid += a; }
   const list = spList(k), spent = list.reduce((s, e) => s + e.a, 0);
   const cur = mk(now), tStr = ymd(now), D = dim(k);
   const left = income - fixed - spent;
@@ -470,14 +478,15 @@ function render() {
   const ie = $('income'); if (document.activeElement !== ie) ie.value = grp(c.inc.v);
 
   /* fixed */
-  $('list').innerHTML = state.items.map(it => {
+  const shownItems = state.items.filter(it => active(it, k));
+  $('list').innerHTML = shownItems.map(it => {
     const a = amtFor(it, k), b = baseFor(it, k), p = isPaid(it, k), o = a !== b;
     return `<li class="${p ? 'paid' : ''}">
       <button class="chk ${p ? 'on' : ''}" data-paid="${esc(it.id)}" aria-label="${p ? 'Bỏ đánh dấu đã trả' : 'Đánh dấu đã trả'}: ${esc(it.name)}" aria-pressed="${p}"><i></i></button>
       <button class="it" data-edit="${esc(it.id)}"><span class="n">${esc(it.name)}${o ? `<small>Mặc định ${esc(fmt(b))}</small>` : ''}</span><span class="a">${esc(fmt(a))}</span></button>
     </li>`;
   }).join('');
-  $('empty').hidden = state.items.length > 0;
+  $('empty').hidden = shownItems.length > 0;
   $('sTotal').textContent = fmt(c.fixed); $('sPaid').textContent = fmt(c.paid); $('sDue').textContent = fmt(c.fixed - c.paid);
 }
 
@@ -567,13 +576,15 @@ function openFix(id, preset) {
   $('fxTitle').textContent = editing ? 'Sửa khoản' : 'Thêm khoản';
   $('fName').value = editing ? editing.name : (preset || '');
   $('fAmt').value = editing ? grp(baseFor(editing, view)) : '';
-  $('fAmtLab').textContent = editing ? 'Số tiền mặc định, áp dụng từ ' + label(view).toLowerCase() + ' trở đi' : 'Số tiền mỗi tháng';
+  $('fAmtLab').textContent = editing ? 'Số tiền mặc định, áp dụng từ ' + label(view).toLowerCase() + ' trở đi' : 'Số tiền mỗi tháng, từ ' + label(view).toLowerCase() + ' trở đi';
   $('ovrBox').hidden = !editing;
   $('ovrLab').textContent = 'Chỉ riêng ' + label(view).toLowerCase() + ' (bỏ trống = theo mặc định)';
   const o = editing ? state.months[view]?.ovr?.[editing.id] : null;
   $('fOvr').value = o != null ? grp(o) : '';
   $('fOvr').placeholder = editing ? grp(baseFor(editing, view)) : '';
-  $('fDel').hidden = !editing; disarm($('fDel'));
+  $('fDelBox').hidden = !editing;
+  $('fDelOne').textContent = 'Bỏ riêng tháng ' + Number(view.slice(5));
+  $('fDelOn').textContent = 'Xóa từ tháng ' + Number(view.slice(5)) + ' trở đi';
   show('fixSheet');
   setTimeout(() => (editing || preset ? $('fAmt') : $('fName')).focus(), 260);
 }
@@ -587,15 +598,29 @@ $('fixSheet').addEventListener('submit', e => {
     if (amt !== baseFor(editing, view)) (editing.amts || (editing.amts = {}))[view] = amt;
     const ov = num($('fOvr').value), m = mon(view);
     if (ov == null || ov === amt) delete m.ovr[editing.id]; else m.ovr[editing.id] = ov;
-  } else state.items.push({ id: uid(), name, amount: amt });
+  } else state.items.push({ id: uid(), name, amount: amt, from: view });
   save('main'); closeSheet(); render();
 });
-$('fDel').addEventListener('click', () => {
-  if (!editing || !arm($('fDel'))) return;
-  const id = editing.id;
-  state.items = state.items.filter(x => x.id !== id);
-  for (const m of Object.values(state.months)) { delete m.paid?.[id]; delete m.ovr?.[id]; }
+function mainSnap() {
+  const old = JSON.stringify({ items: state.items, months: state.months });
+  return () => { const o = JSON.parse(old); state.items = o.items; state.months = o.months; save('main'); render(); toast('Đã hoàn tác'); };
+}
+$('fDelOne').addEventListener('click', () => {
+  if (!editing) return;
+  const id = editing.id, name = editing.name, undo = mainSnap(), m = mon(view);
+  (m.skip || (m.skip = {}))[id] = true; delete m.paid?.[id]; delete m.ovr?.[id];
   save('main'); closeSheet(); render();
+  toast('Đã bỏ "' + name + '" trong ' + label(view).toLowerCase(), [['Hoàn tác', undo]]);
+});
+$('fDelOn').addEventListener('click', () => {
+  if (!editing) return;
+  const it = editing, undo = mainSnap();
+  if (it.from && it.from >= view) {
+    state.items = state.items.filter(x => x !== it);
+    for (const m of Object.values(state.months)) { delete m.paid?.[it.id]; delete m.ovr?.[it.id]; delete m.skip?.[it.id]; }
+  } else it.to = addM(view, -1);
+  save('main'); closeSheet(); render();
+  toast('Đã xóa "' + it.name + '" từ ' + label(view).toLowerCase() + ' trở đi', [['Hoàn tác', undo]]);
 });
 
 /* spending sheet */
