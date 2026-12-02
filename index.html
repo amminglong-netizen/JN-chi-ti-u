@@ -391,7 +391,9 @@ function render() {
   $('heroSub').textContent = !c.income ? 'Thu nhập − khoản cố định − đã chi, chia đều cho ' + n + ' người'
     : per <= 0 ? 'Đã vượt ' + fmt(-c.left) + ' so với thu nhập'
     : c.mode === 'past' ? 'Tháng đã qua · dư ' + fmt(c.left)
-    : '≈ ' + fmt(per / c.daysLeft) + ' mỗi người/ngày · còn ' + c.daysLeft + ' ngày';
+    : c.mode === 'now'
+      ? (c.daysLeft > 1 ? '≈ ' + fmt(per / (c.daysLeft - 1)) + (n === 1 ? '' : ' mỗi người') + '/ngày từ mai · còn ' + (c.daysLeft - 1) + ' ngày' : 'Hôm nay là ngày cuối tháng')
+      : '≈ ' + fmt(per / c.daysLeft) + ' mỗi người/ngày · còn ' + c.daysLeft + ' ngày';
   const base = Math.max(c.income, c.fixed + c.spent, 1);
   $('bFixed').style.width = Math.min(100, c.fixed / base * 100) + '%';
   $('bSpent').style.width = Math.min(100 - Math.min(100, c.fixed / base * 100), c.spent / base * 100) + '%';

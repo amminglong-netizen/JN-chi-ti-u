@@ -1,6 +1,6 @@
 // Lưu app vào bộ nhớ đệm để mở được khi không có mạng.
 // Khi sửa app, tăng số phiên bản bên dưới để điện thoại tải bản mới.
-const CACHE = 'chitieu-v4';
+const CACHE = 'chitieu-v5';
 const FILES = [
   './',
   './index.html',
