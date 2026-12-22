@@ -1,6 +1,6 @@
 // Lưu app vào bộ nhớ đệm để mở được khi không có mạng.
 // Khi sửa app, tăng số phiên bản bên dưới để điện thoại tải bản mới.
-const CACHE = 'chitieu-v8';
+const CACHE = 'chitieu-v9';
 const FILES = [
   './',
   './index.html',
@@ -27,7 +27,8 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   e.respondWith(
-    fetch(e.request)
+    // trang chính luôn hỏi lại máy chủ (bỏ qua bộ nhớ tạm của trình duyệt) để nhận bản mới ngay
+    (e.request.mode === 'navigate' ? fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }) : fetch(e.request))
       .then(res => {
         if (res.ok && new URL(e.request.url).origin === location.origin) {
           const copy = res.clone();
