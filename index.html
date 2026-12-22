@@ -150,6 +150,39 @@ li:first-child{border-top:0}
 .toast.on{transform:none;visibility:visible}
 .toast #toastT{flex:1;padding:10px 0}
 .toast button{min-height:44px;padding:0 12px;border:0;background:none;color:var(--em);font-weight:800;white-space:nowrap}
+/* calendar view */
+.seg{display:flex;background:var(--field);border-radius:10px;padding:2px}
+.seg button{border:0;background:none;min-height:34px;padding:0 12px;border-radius:8px;font-size:14px;font-weight:600;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.calrow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 8px;flex-wrap:wrap}
+.chipb{min-height:36px;padding:0 14px;border-radius:18px;border:1.5px solid var(--line);background:none;font-weight:700;font-size:14px}
+.chipb[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.calg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.calg .wd{font-size:12px;color:var(--mute);text-align:center;font-weight:700;padding:2px 0 4px}
+.calg button{min-height:58px;border:1.5px solid transparent;border-radius:10px;background:var(--field);display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;padding:5px 4px 4px;text-align:left;overflow:hidden}
+.calg .cd{font-size:15px;font-weight:700;line-height:1}
+.calg .ca{font-size:12px;font-weight:800;color:var(--warn);white-space:nowrap;letter-spacing:-.02em;line-height:1.1}
+.calg .hi{background:color-mix(in srgb,var(--warn) 16%,var(--field))}
+.calg .td{border-color:var(--em)}
+.calg .td .cd{color:var(--em)}
+.calg .fu{opacity:.5}
+.calg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);opacity:1}
+.calg button[aria-pressed=true] .cd{color:inherit}
+.calg button[aria-pressed=true] .ca{color:var(--hot)}
+/* scan screenshots */
+.links{display:flex;flex-wrap:wrap;gap:0 18px}
+.sr{display:flex;gap:12px;padding:12px 0;border-top:1.5px solid color-mix(in srgb,currentColor 18%,transparent)}
+.sr:first-child{border-top:0}
+.sr img{flex:none;width:72px;height:150px;object-fit:cover;object-position:top;border-radius:10px;border:1.5px solid var(--line)}
+.sf{flex:1;display:flex;flex-direction:column;gap:8px}
+.sf .money input{font-size:22px;padding:9px 0}
+.sf .txt{min-height:44px;padding:10px 12px;font-size:16px}
+select.txt{-webkit-appearance:none;appearance:none}
+.ck{display:flex;align-items:center;gap:8px;font-weight:700;min-height:32px}
+.ck input{width:22px;height:22px;margin:0;accent-color:var(--em)}
+.swarn{margin:0;font-size:13px;color:var(--warn);font-weight:600}
+#scanSheet .acts{position:sticky;bottom:0;background:var(--card);padding:12px 0 4px;margin-top:8px}
+.btn:disabled{opacity:.45}
 #fDelBox{margin-top:10px}
 #fDelBox .btn{font-size:15px;line-height:1.25;padding:6px 8px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -202,7 +235,11 @@ li:first-child{border-top:0}
         <input class="txt" id="aNote" placeholder="Ghi chú (không bắt buộc)" maxlength="80" aria-label="Ghi chú">
         <input class="txt" id="aDate" type="date" aria-label="Ngày chi">
       </div>
-      <button type="button" class="link" id="pasteToggle">Dán tin nhắn ngân hàng / MoMo</button>
+      <div class="links">
+        <button type="button" class="link" id="scanBtn">Quét ảnh chụp giao dịch</button>
+        <button type="button" class="link" id="pasteToggle">Dán tin nhắn ngân hàng / MoMo</button>
+      </div>
+      <input type="file" id="scanFile" accept="image/*" multiple hidden>
       <div id="pasteBox" hidden>
         <textarea class="txt" id="pasteTxt" placeholder="Dán nội dung tin nhắn, ví dụ: GD:-150,000VND ... ND:thanh toan cafe"></textarea>
       </div>
@@ -219,8 +256,10 @@ li:first-child{border-top:0}
   </section>
 
   <section class="box pad">
-    <div class="h"><h2>Đã ghi trong tháng</h2><span class="hint" id="hCount"></span></div>
+    <div class="h"><h2>Đã ghi trong tháng</h2><div class="seg" id="hvSeg" role="group" aria-label="Cách xem"><button type="button" data-hv="cal">Lịch</button><button type="button" data-hv="strip">Dải ngày</button></div></div>
+    <div id="cal"></div>
     <div class="days" id="days" role="group" aria-label="Chọn ngày"></div>
+    <div class="hint" id="hCount" style="margin-top:6px"></div>
     <div id="hist"></div>
   </section>
 
@@ -292,6 +331,17 @@ li:first-child{border-top:0}
   </div>
 </form>
 
+<form class="sheet" id="scanSheet" role="dialog" aria-modal="true" aria-labelledby="scTitle" autocomplete="off">
+  <div class="grab"></div>
+  <h3 id="scTitle">Quét ảnh giao dịch</h3>
+  <p class="hint" id="scanMsg" role="status" style="margin:0"></p>
+  <div id="scanList"></div>
+  <div class="acts">
+    <button type="button" class="btn" id="scanCancel">Hủy</button>
+    <button type="submit" class="btn pri" id="scanOk">Ghi</button>
+  </div>
+</form>
+
 <script>
 {
 const KEY = 'chitieu.v1';
@@ -305,6 +355,7 @@ const num = s => { const d = String(s ?? '').replace(/\D/g, ''); return d ? Math
 const grp = n => n == null ? '' : Number(n).toLocaleString('vi-VN');
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const p2 = n => String(n).padStart(2, '0');
+const short = v => v >= 9.95e6 ? Math.round(v / 1e6) + 'tr' : v >= 999500 ? String(Math.round(v / 1e5) / 10).replace('.', ',') + 'tr' : v >= 1000 ? Math.round(v / 1000) + 'k' : String(v);
 const mk = d => d.getFullYear() + '-' + p2(d.getMonth() + 1);
 const ymd = d => mk(d) + '-' + p2(d.getDate());
 const dim = k => { const [y, m] = k.split('-').map(Number); return new Date(y, m, 0).getDate(); };
@@ -459,6 +510,18 @@ function render() {
       const cls = [v ? 'has' : '', d === td ? 'td' : '', (c.mode === 'now' && d > td) || c.mode === 'future' ? 'fu' : ''].join(' ');
       return `<button type="button" data-pick="${d}" class="${cls}" aria-pressed="${pick === d}" aria-label="${esc(dLabel(ds))}${v ? ': ' + esc(fmt(v)) : ''}"><small>${wd ? 'T' + (wd + 1) : 'CN'}</small><b>${d}</b><span class="dt"></span></button>`;
     }).join('');
+  const hv = state.hv === 'strip' ? 'strip' : 'cal';
+  $('hvSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.hv === hv));
+  $('days').hidden = hv !== 'strip'; $('cal').hidden = hv !== 'cal';
+  if (hv === 'cal') {
+    const lead = (new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, 1).getDay() + 6) % 7;
+    $('cal').innerHTML = `<div class="calrow"><button type="button" class="chipb" data-pick="all" aria-pressed="${pick === 'all'}">Cả tháng</button><span class="hint">Đã chi ${esc(fmt(c.spent))}</span></div><div class="calg">` +
+      ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(x => `<b class="wd">${x}</b>`).join('') + '<i></i>'.repeat(lead) +
+      perDay.slice(1).map((v, i) => {
+        const d = i + 1, cls = [v ? 'has' : '', v > avg && avg > 0 ? 'hi' : '', d === td ? 'td' : '', (c.mode === 'now' && d > td) || c.mode === 'future' ? 'fu' : ''].join(' ');
+        return `<button type="button" data-pick="${d}" class="${cls}" aria-pressed="${pick === d}" aria-label="${esc(dLabel(k + '-' + p2(d)))}${v ? ': ' + esc(fmt(v)) : ''}"><span class="cd">${d}</span>${v ? `<span class="ca">${short(v)}</span>` : ''}</button>`;
+      }).join('') + '</div>';
+  }
   if (pick === 'all') {
     const dg = []; for (const e of list) { const g = dg[dg.length - 1]; if (g && g.d === e.d) { g.n++; g.s += e.a; } else dg.push({ d: e.d, n: 1, s: e.a }); }
     const mx = Math.max(1, ...dg.map(g => g.s));
@@ -472,7 +535,7 @@ function render() {
       (items.length ? `<ul>${items.map(row).join('')}</ul>` : `<p class="hint" style="margin:10px 0 0">Chưa ghi khoản nào ${isT ? 'hôm nay' : 'ngày này'}.</p>`);
   }
   const strip = $('days'), on = strip.querySelector('[aria-pressed="true"]'), sk = k + '|' + pick;
-  if (on && strip.dataset.sk !== sk) { strip.dataset.sk = sk; strip.scrollLeft = on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2; }
+  if (hv === 'strip' && on && strip.dataset.sk !== sk) { strip.dataset.sk = sk; strip.scrollLeft = on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2; }
 
   /* income */
   $('incTitle').textContent = 'Thu nhập ' + label(k).toLowerCase();
@@ -690,6 +753,147 @@ $('rsFile').addEventListener('change', async () => {
   }]]);
 });
 
+/* ---------- scan screenshots of bank / MoMo transactions (text is read on this device) ---------- */
+/* guess a category from words in the note / screenshot text */
+const CAT_WORDS = [
+  ['Ăn uống', ['ăn', 'com trua', 'cơm trưa', 'com tam', 'pho bo', 'bun bo', 'an trua', 'an sang', 'an toi', 'an uong', 'ăn uống', 'cafe', 'cà phê', 'ca phe', 'coffee', 'cơm', 'phở', 'bún', 'trà sữa', 'tra sua', 'highlands', 'starbucks', 'phúc long', 'phuc long', 'kfc', 'lotteria', 'jollibee', 'pizza', 'bánh', 'grabfood', 'grab food', 'shopeefood', 'nhà hàng', 'nha hang', 'quán', 'bia', 'lẩu', 'lau']],
+  ['Đi lại', ['grab', 'be', 'xanh sm', 'gojek', 'taxi', 'xăng', 'xang', 'petrolimex', 'gửi xe', 'gui xe', 'vé xe', 've xe', 'parking', 'vetc', 'epass', 'grabbike', 'grabcar']],
+  ['Đi chợ', ['chợ', 'siêu thị', 'sieu thi', 'bách hóa', 'bach hoa', 'bhx', 'winmart', 'coopmart', 'co.op', 'aeon', 'lotte mart', 'mm mega', 'big c', 'go!', 'rau', 'thịt', 'thit']],
+  ['Hóa đơn', ['điện', 'dien', 'evn', 'nước', 'nuoc', 'internet', 'cước', 'cuoc', 'hóa đơn', 'hoa don', 'viettel', 'vnpt', 'fpt', 'mobifone', 'vinaphone', 'nạp tiền', 'nap tien', 'học phí', 'hoc phi']],
+  ['Mua sắm', ['shopee', 'lazada', 'tiki', 'tiktok shop', 'mua', 'uniqlo', 'tgdd', 'thế giới di động', 'điện máy xanh', 'quần', 'áo']],
+  ['Giải trí', ['cgv', 'lotte cinema', 'galaxy', 'phim', 'netflix', 'spotify', 'youtube', 'game', 'steam', 'karaoke', 'apple.com']],
+];
+const wordRe = w => new RegExp('(^|[^\\p{L}\\p{N}])' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^\\p{L}\\p{N}])', 'iu');
+const CAT_RES = CAT_WORDS.map(([c, ws]) => [c, ws.map(wordRe)]);
+function guessCat(...texts) {
+  for (const t of texts) { if (!t) continue; for (const [c, rs] of CAT_RES) if (rs.some(r => r.test(t))) return c; }
+  return null;
+}
+
+/* read amount, note and date out of the text of a transaction screenshot */
+function parseShot(raw) {
+  const lines = String(raw || '').split(/\n+/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const all = lines.join(' | ');
+  const skip = /s[ốoô]\s*d[ưu]|\bSD\b|balance|ph[íi]\s*(giao\s*d[ịi]ch|gd|d[ịi]ch\s*v[ụu])|\bfee\b|h[ạa]n\s*m[ứu]c|mi[ễe]n\s*ph[íi]|ưu đãi|hoàn tiền/iu;
+  const amtRe = /([+\-−–])?\s*(\d{1,3}(?:[.,]\d{3})+|\d{4,})(?:[.,]\d{1,2})?(?:\s*(VND|VNĐ|vnđ|vnd|đ|₫|d)(?!\p{L}))?(?![\d\/:])/giu;
+  let best = null;
+  lines.forEach((ln, i) => {
+    if (skip.test(ln)) return;
+    let m;
+    amtRe.lastIndex = 0;
+    while ((m = amtRe.exec(ln))) {
+      const grouped = /[.,]/.test(m[2]), cur = !!m[3];
+      if (!grouped && !cur) continue;
+      const a = Number(m[2].replace(/\D/g, ''));
+      if (!a || a < 1000 || a > 5e9) continue;
+      const sc = (cur ? 3 : 0) + (m[1] ? 3 : 0) +
+        (/s[ốo] ti[ềe]n|amount|t[ổo]ng|thanh to[áa]n|chuy[ểe]n|giao d[ịi]ch|th[àa]nh c[ôo]ng/iu.test(ln) ? 2 : 0) +
+        (i < lines.length / 2 ? 1 : 0);
+      if (!best || sc > best.sc || (sc === best.sc && a > best.a)) best = { a, sc, sign: m[1] || '' };
+    }
+  });
+  let d = null;
+  const dm = all.match(/(?<!\d)(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4}|\d{2})(?!\d)/);
+  if (dm) {
+    const dd = +dm[1], mm = +dm[2], yy = dm[3].length === 2 ? 2000 + +dm[3] : +dm[3];
+    if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && yy >= 2000 && yy <= 2100) d = yy + '-' + String(mm).padStart(2, '0') + '-' + String(dd).padStart(2, '0');
+  }
+  const pick = re => {
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(re);
+      if (m) { const v = (m[1] || '').trim() || lines[i + 1] || ''; if (v && !/^\d[\d\s.,:\/-]*$/.test(v)) return v; }
+    }
+    return '';
+  };
+  let n = pick(/^(?:n[ộo]i dung(?: chuy[ểe]n kho[ảa]n| giao d[ịi]ch)?|l[ờo]i nh[ắa]n|ghi ch[úu]|m[ôo] t[ảa]|message|description|nd\s*:)\s*[:：]?\s*(.*)$/iu) ||
+          pick(/^(?:t[êe]n )?(?:ng[ưu][ờo]i nh[ậa]n|ng[ưu][ờo]i th[ụu] h[ưu][ởo]ng|chuy[ểe]n (?:ti[ềe]n )?(?:đ[ếe]n|t[ớo]i)|thanh to[áa]n cho|nh[àa] cung c[ấa]p|c[ửu]a h[àa]ng|merchant|đ[ơo]n v[ịi] ch[ấa]p nh[ậa]n|d[ịi]ch v[ụu]|t[ớo]i|đ[ếe]n)\s*[:：]?\s*(.*)$/iu);
+  n = n.replace(/\s*\|.*$/, '').replace(/[.\s]+$/, '').slice(0, 80);
+  const inc = best?.sign === '+' || /nh[ậa]n ti[ềe]n (t[ừu]|th[àa]nh)|ti[ềe]n v[àa]o|received from|bi[ếe]n đ[ộo]ng.*\+/iu.test(all);
+  return { a: best ? best.a : null, n, d, inc, c: guessCat(n, all) };
+}
+const OCR = new URL('ocr/', location.href).href;
+let workerP = null, scanItems = [], scanRun = 0;
+function getWorker() {
+  if (!workerP) workerP = (async () => {
+    if (!window.Tesseract) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = OCR + 'tesseract.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+    return Tesseract.createWorker('vie', 1, { workerPath: OCR + 'worker.min.js', corePath: OCR, langPath: OCR, gzip: true });
+  })().catch(e => { workerP = null; throw e; });
+  return workerP;
+}
+async function prepImage(f) {
+  let src;
+  try { src = await createImageBitmap(f); }
+  catch (e) { src = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = URL.createObjectURL(f); }); }
+  const sc = Math.min(1, 1600 / Math.max(src.width, src.height));
+  const cv = document.createElement('canvas'); cv.width = Math.round(src.width * sc); cv.height = Math.round(src.height * sc);
+  const cx = cv.getContext('2d'); cx.drawImage(src, 0, 0, cv.width, cv.height);
+  const im = cx.getImageData(0, 0, cv.width, cv.height), px = im.data; let sum = 0;
+  for (let i = 0; i < px.length; i += 4) { const g = (px[i] * 299 + px[i + 1] * 587 + px[i + 2] * 114) / 1000; px[i] = px[i + 1] = px[i + 2] = g; sum += g; }
+  if (sum / (px.length / 4) < 110) for (let i = 0; i < px.length; i += 4) px[i] = px[i + 1] = px[i + 2] = 255 - px[i];
+  cx.putImageData(im, 0, 0);
+  return cv;
+}
+function addScanRow(r) {
+  $('scanList').insertAdjacentHTML('beforeend', `<div class="sr">
+    <img src="${r.url}" alt="Ảnh giao dịch">
+    <div class="sf">
+      <label class="ck"><input type="checkbox" data-f="on"${r.on ? ' checked' : ''}> Ghi khoản này</label>
+      <label class="money"><input data-f="a" inputmode="numeric" value="${grp(r.a)}" placeholder="Số tiền" aria-label="Số tiền"><em>đ</em></label>
+      <input class="txt" data-f="n" value="${esc(r.n)}" placeholder="Ghi chú" maxlength="80" aria-label="Ghi chú">
+      <select class="txt" data-f="c" aria-label="Loại chi tiêu">${CATS.map(c => `<option${c === r.c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
+      <input class="txt" type="date" data-f="d" value="${r.d}" aria-label="Ngày chi">
+      ${r.warn ? `<p class="swarn">${esc(r.warn)}</p>` : ''}
+    </div></div>`);
+}
+async function scanFiles(files) {
+  const run = ++scanRun;
+  scanItems.forEach(r => URL.revokeObjectURL(r.url)); scanItems = [];
+  $('scanList').innerHTML = ''; $('scanOk').disabled = true; show('scanSheet');
+  const alive = () => run === scanRun && open === $('scanSheet');
+  $('scanMsg').textContent = 'Đang chuẩn bị bộ đọc chữ… (lần đầu cần tải khoảng 6 MB)';
+  let w;
+  try { w = await getWorker(); } catch (e) { if (alive()) $('scanMsg').textContent = 'Không tải được bộ đọc chữ. Kiểm tra mạng rồi thử lại.'; return; }
+  for (let i = 0; i < files.length; i++) {
+    if (!alive()) return;
+    $('scanMsg').textContent = 'Đang đọc ảnh ' + (i + 1) + '/' + files.length + '…';
+    let text = '';
+    try { text = (await w.recognize(await prepImage(files[i]))).data.text; } catch (e) {}
+    if (!alive()) return;
+    const p = parseShot(text), found = !!p.d, d = p.d || ymd(now);
+    const dup = !!p.a && (spList(d.slice(0, 7)).some(x => x.a === p.a && x.d === d) || scanItems.some(x => x.a === p.a && x.d === d));
+    const r = { a: p.a, n: p.n, d, c: p.c || state.cat || 'Khác', url: URL.createObjectURL(files[i]) };
+    r.on = !!p.a && !p.inc && !dup;
+    r.warn = !p.a ? 'Không đọc được số tiền, hãy tự nhập.' : p.inc ? 'Có vẻ là tiền nhận vào (+), chưa đánh dấu ghi.' : dup ? 'Có thể đã ghi rồi (trùng ngày và số tiền).' : !found ? 'Không thấy ngày trong ảnh, đang để hôm nay.' : '';
+    scanItems.push(r); addScanRow(r);
+  }
+  const n = scanItems.filter(r => r.on).length;
+  $('scanMsg').textContent = n ? 'Đọc xong ' + files.length + ' ảnh, tìm được ' + n + ' khoản. Kiểm tra lại rồi bấm Ghi.' : 'Chưa tìm được khoản chi nào chắc chắn. Bạn có thể tự sửa rồi đánh dấu để ghi.';
+  $('scanOk').disabled = false;
+}
+$('scanBtn').addEventListener('click', () => $('scanFile').click());
+$('scanFile').addEventListener('change', () => { const fs = [...$('scanFile').files].slice(0, 20); $('scanFile').value = ''; if (fs.length) scanFiles(fs); });
+$('scanCancel').addEventListener('click', closeSheet);
+$('scanList').addEventListener('input', e => {
+  const t = e.target;
+  if (t.dataset.f === 'a') { const v = num(t.value); t.value = grp(v); if (v) t.closest('.sr').querySelector('[data-f="on"]').checked = true; }
+});
+$('scanSheet').addEventListener('submit', ev => {
+  ev.preventDefault();
+  const add = [];
+  for (const el of $('scanList').querySelectorAll('.sr')) {
+    const q = f => el.querySelector(`[data-f="${f}"]`);
+    if (!q('on').checked) continue;
+    const a = num(q('a').value), d = /^\d{4}-\d{2}-\d{2}$/.test(q('d').value) ? q('d').value : ymd(now);
+    if (a) add.push({ id: uid(), d, a, n: q('n').value.trim().slice(0, 80), c: q('c').value, t: Date.now() + add.length, src: 'scan' });
+  }
+  if (!add.length) { $('scanMsg').textContent = 'Chưa chọn khoản nào có số tiền.'; return; }
+  const ks = [...new Set(add.map(x => x.d.slice(0, 7)))], undo = snap(...ks);
+  for (const x of add) sp(x.d.slice(0, 7)).list.push(x);
+  ks.forEach(k => save(k));
+  scanRun++; closeSheet(); render();
+  toast('Đã ghi ' + add.length + ' khoản từ ảnh', [['Hoàn tác', undo]]);
+});
+
 /* ---------- other events ---------- */
 moneyInput($('income'), v => { mon(view).income = v; save('main'); render(); });
 $('income').addEventListener('blur', render);
@@ -701,6 +905,8 @@ $('list').addEventListener('click', e => {
 document.addEventListener('click', e => { const b = e.target.closest('[data-sp]'); if (b) openSp(b.dataset.sp, b.dataset.k); });
 $('chart').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (b) { const d = Number(b.dataset.day); selDay = selDay === d ? null : d; render(); } });
 $('days').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (!b) return; selDay = b.dataset.pick === 'all' ? 'all' : Number(b.dataset.pick); render(); });
+$('cal').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (!b) return; selDay = b.dataset.pick === 'all' ? 'all' : Number(b.dataset.pick); render(); });
+$('hvSeg').addEventListener('click', e => { const b = e.target.closest('[data-hv]'); if (b) { state.hv = b.dataset.hv; persist(); render(); } });
 $('hist').addEventListener('click', e => { const b = e.target.closest('[data-pick]'); if (b) { selDay = Number(b.dataset.pick); render(); } });
 $('addBtn').addEventListener('click', () => openFix(null));
 $('chips').innerHTML = ['Tiền nhà', 'Nợ thẻ tín dụng', 'Điện nước', 'Internet & điện thoại', 'Trả góp', 'Học phí'].map(c => `<button type="button">${esc(c)}</button>`).join('');
