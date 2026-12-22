@@ -183,6 +183,7 @@ select.txt{-webkit-appearance:none;appearance:none}
 .swarn{margin:0;font-size:13px;color:var(--warn);font-weight:600}
 #scanSheet .acts{position:sticky;bottom:0;background:var(--card);padding:12px 0 4px;margin-top:8px}
 .btn:disabled{opacity:.45}
+.stext{margin:0;font-size:12px;color:var(--mute);overflow-wrap:anywhere}
 #fDelBox{margin-top:10px}
 #fDelBox .btn{font-size:15px;line-height:1.25;padding:6px 8px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -237,6 +238,7 @@ select.txt{-webkit-appearance:none;appearance:none}
       </div>
       <div class="links">
         <button type="button" class="link" id="scanBtn">Quét ảnh chụp giao dịch</button>
+        <button type="button" class="link" id="scanPasteBtn">Dán kết quả quét</button>
         <button type="button" class="link" id="pasteToggle">Dán tin nhắn ngân hàng / MoMo</button>
       </div>
       <input type="file" id="scanFile" accept="image/*" multiple hidden>
@@ -613,6 +615,7 @@ function parseBank(t) {
 }
 $('pasteToggle').addEventListener('click', () => { const b = $('pasteBox'); b.hidden = !b.hidden; if (!b.hidden) $('pasteTxt').focus(); });
 $('pasteTxt').addEventListener('input', () => {
+  if (/#CHITIEU-SCAN/i.test($('pasteTxt').value)) { const v = $('pasteTxt').value; $('pasteTxt').value = ''; $('pasteBox').hidden = true; importScan(v); return; }
   const r = parseBank($('pasteTxt').value);
   if (!r.a) { msg('Chưa tìm thấy số tiền trong tin nhắn', true); return; }
   $('aAmt').value = grp(r.a);
@@ -835,7 +838,7 @@ async function prepImage(f) {
 }
 function addScanRow(r) {
   $('scanList').insertAdjacentHTML('beforeend', `<div class="sr">
-    <img src="${r.url}" alt="Ảnh giao dịch">
+    ${r.url ? `<img src="${r.url}" alt="Ảnh giao dịch">` : ''}
     <div class="sf">
       <label class="ck"><input type="checkbox" data-f="on"${r.on ? ' checked' : ''}> Ghi khoản này</label>
       <label class="money"><input data-f="a" inputmode="numeric" value="${grp(r.a)}" placeholder="Số tiền" aria-label="Số tiền"><em>đ</em></label>
@@ -843,11 +846,47 @@ function addScanRow(r) {
       <select class="txt" data-f="c" aria-label="Loại chi tiêu">${CATS.map(c => `<option${c === r.c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
       <input class="txt" type="date" data-f="d" value="${r.d}" aria-label="Ngày chi">
       ${r.warn ? `<p class="swarn">${esc(r.warn)}</p>` : ''}
+      ${r.snip ? `<p class="stext">${esc(r.snip)}</p>` : ''}
     </div></div>`);
 }
+/* one row in the review list, from the text of one screenshot */
+const TXN_RE = /th[àa]nh c[ôo]ng|giao d[ịi]ch|chuy[ểe]n (ti[ềe]n|kho[ảa]n)|thanh to[áa]n|s[ốo] ti[ềe]n|\bGD\b|VND|VNĐ|₫/iu;
+function makeRow(text, fallbackD, url, snip) {
+  const p = parseShot(text), found = !!p.d, d = p.d || fallbackD || ymd(now), txn = TXN_RE.test(text);
+  const dup = !!p.a && (spList(d.slice(0, 7)).some(x => x.a === p.a && x.d === d) || scanItems.some(x => x.a === p.a && x.d === d));
+  const r = { a: p.a, n: p.n, d, c: p.c || state.cat || 'Khác', url, snip };
+  r.on = !!p.a && !p.inc && !dup && txn;
+  r.warn = !p.a ? 'Không đọc được số tiền, hãy tự nhập.' : p.inc ? 'Có vẻ là tiền nhận vào (+), chưa đánh dấu ghi.' : dup ? 'Có thể đã ghi rồi (trùng ngày và số tiền).'
+    : !txn ? 'Có thể không phải ảnh giao dịch, chưa đánh dấu ghi.' : (!found && !fallbackD) ? 'Không thấy ngày trong ảnh, đang để hôm nay.' : '';
+  scanItems.push(r); addScanRow(r);
+}
+/* text copied by the iPhone Shortcut "Quét chi tiêu": "#CHITIEU-SCAN", then "##ANH yyyy-mm-dd" + text for each screenshot */
+function importScan(raw) {
+  scanRun++;
+  scanItems.forEach(r => r.url && URL.revokeObjectURL(r.url)); scanItems = [];
+  $('scanList').innerHTML = ''; show('scanSheet');
+  const blocks = String(raw).replace(/^\s*#CHITIEU-SCAN[^\n]*/i, '').split(/^\s*##\s*[ẢA]NH\b/imu).map(s => s.trim()).filter(Boolean);
+  let skipped = 0;
+  for (const b of blocks) {
+    const m = b.match(/^(\d{4}-\d{2}-\d{2})?[^\n]*\n?([\s\S]*)$/), fd = m[1] || null, text = m[2] || '';
+    if (!parseShot(text).a) { skipped++; continue; }
+    makeRow(text, fd, null, text.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 3).join(' · '));
+  }
+  const n = scanItems.filter(r => r.on).length;
+  $('scanMsg').textContent = (scanItems.length ? 'Có ' + scanItems.length + ' ảnh có số tiền' + (n ? ', đã chọn sẵn ' + n + ' khoản' : '') + '.' : 'Không thấy ảnh nào có số tiền.') +
+    (skipped ? ' Bỏ qua ' + skipped + ' ảnh không có số tiền.' : '') + (scanItems.length ? ' Kiểm tra lại rồi bấm Ghi.' : '');
+  $('scanOk').disabled = !scanItems.length;
+}
+$('scanPasteBtn').addEventListener('click', async () => {
+  let t = '';
+  try { t = await navigator.clipboard.readText(); } catch (e) {}
+  if (/#CHITIEU-SCAN/i.test(t)) { importScan(t); return; }
+  $('pasteBox').hidden = false; $('pasteTxt').focus();
+  msg(t ? 'Bảng tạm chưa có kết quả quét. Hãy chạy Phím tắt "Quét chi tiêu" trước.' : 'Không đọc được bảng tạm. Hãy dán vào ô bên dưới (giữ ngón tay → Dán).', true);
+});
 async function scanFiles(files) {
   const run = ++scanRun;
-  scanItems.forEach(r => URL.revokeObjectURL(r.url)); scanItems = [];
+  scanItems.forEach(r => r.url && URL.revokeObjectURL(r.url)); scanItems = [];
   $('scanList').innerHTML = ''; $('scanOk').disabled = true; show('scanSheet');
   const alive = () => run === scanRun && open === $('scanSheet');
   $('scanMsg').textContent = 'Đang chuẩn bị bộ đọc chữ… (lần đầu cần tải khoảng 6 MB)';
@@ -859,12 +898,7 @@ async function scanFiles(files) {
     let text = '';
     try { text = (await w.recognize(await prepImage(files[i]))).data.text; } catch (e) {}
     if (!alive()) return;
-    const p = parseShot(text), found = !!p.d, d = p.d || ymd(now);
-    const dup = !!p.a && (spList(d.slice(0, 7)).some(x => x.a === p.a && x.d === d) || scanItems.some(x => x.a === p.a && x.d === d));
-    const r = { a: p.a, n: p.n, d, c: p.c || state.cat || 'Khác', url: URL.createObjectURL(files[i]) };
-    r.on = !!p.a && !p.inc && !dup;
-    r.warn = !p.a ? 'Không đọc được số tiền, hãy tự nhập.' : p.inc ? 'Có vẻ là tiền nhận vào (+), chưa đánh dấu ghi.' : dup ? 'Có thể đã ghi rồi (trùng ngày và số tiền).' : !found ? 'Không thấy ngày trong ảnh, đang để hôm nay.' : '';
-    scanItems.push(r); addScanRow(r);
+    makeRow(text, null, URL.createObjectURL(files[i]));
   }
   const n = scanItems.filter(r => r.on).length;
   $('scanMsg').textContent = n ? 'Đọc xong ' + files.length + ' ảnh, tìm được ' + n + ' khoản. Kiểm tra lại rồi bấm Ghi.' : 'Chưa tìm được khoản chi nào chắc chắn. Bạn có thể tự sửa rồi đánh dấu để ghi.';
