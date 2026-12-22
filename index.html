@@ -162,7 +162,10 @@ li:first-child{border-top:0}
 .calg button{min-height:58px;border:1.5px solid transparent;border-radius:10px;background:var(--field);display:flex;flex-direction:column;justify-content:space-between;align-items:stretch;padding:5px 4px 4px;text-align:left;overflow:hidden}
 .calg .cd{font-size:15px;font-weight:700;line-height:1}
 .calg .ca{font-size:12px;font-weight:800;color:var(--warn);white-space:nowrap;letter-spacing:-.02em;line-height:1.1}
-.calg .hi{background:color-mix(in srgb,var(--warn) 16%,var(--field))}
+.calg .hi{background:light-dark(#ffd0d8,#6a2b39);border-color:light-dark(#ffb4c2,#8c3d4f)}
+.calg .hi .ca{color:light-dark(#b0102f,#ffc6d2)}
+.calg button[aria-pressed=true] .ca{color:light-dark(var(--hot),#c4153b)}
+[hidden]{display:none!important}
 .calg .td{border-color:var(--em)}
 .calg .td .cd{color:var(--em)}
 .calg .fu{opacity:.5}
@@ -254,7 +257,7 @@ select.txt{-webkit-appearance:none;appearance:none}
     <div class="chart" id="chart"><div class="base" id="base" hidden></div></div>
     <div class="axis" id="axis"></div>
     <div class="cap" id="cap"></div>
-    <div id="cats"></div>
+    <div id="cats" hidden></div>
   </section>
 
   <section class="box pad">
